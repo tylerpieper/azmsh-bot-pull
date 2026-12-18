@@ -3,6 +3,9 @@ name: Discord PR Preview
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, closed]
+  push:
+    branches:
+      - docs/getting-started-update
 
 permissions:
   contents: write
@@ -16,39 +19,91 @@ jobs:
   preview:
     name: Build & Publish Discord Preview
     runs-on: ubuntu-latest
-    # Runs automatically on every pull request, forks included. Safe without
-    # an approval step: the workflow and build script come from `main`
-    # (`pull_request_target`), and the pull request is only read as git blobs,
-    # never checked out or executed.
+    # Runs automatically on every pull request (forks included) and on pushes
+    # to docs/getting-started-update. For pull_request_target, the workflow and
+    # build script come from `main`, and the pull request is only read as git
+    # blobs, never checked out or executed.
     steps:
-      # Always check out trusted base branch (main) so scripts never run from untrusted fork code.
+      # Always check out trusted base branch (main) for PRs, or the pushed commit for branch previews.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.ref || github.sha }}
           fetch-depth: 0
 
-      - name: Build preview HTML (read-only from PR git blobs)
-        if: github.event.action != 'closed'
+      - name: Resolve preview target
+        id: target
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          BRANCH_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
-          python3 .github/scripts/build_pr_preview.py \
-            --repo . \
-            --base-ref "$BASE_SHA" \
-            --head-ref "$HEAD_SHA" \
-            --out-dir /tmp/pr-preview \
-            --pr-number "$PR_NUMBER" \
-            --pr-title "$PR_TITLE"
+          if [ "$EVENT_NAME" = "pull_request_target" ]; then
+            if [ "$ACTION" = "closed" ]; then
+              is_closed="true"
+              commit_msg="chore: remove preview for closed PR #${PR_NUMBER}"
+            else
+              is_closed="false"
+              commit_msg="chore: update Discord preview for PR #${PR_NUMBER}"
+            fi
+            preview_dir="pr-${PR_NUMBER}"
+            ref_label="PR #${PR_NUMBER}"
+          else
+            branch_slug="$(printf '%s' "$BRANCH_NAME" | sed 's/[^A-Za-z0-9._-]/-/g')"
+            is_closed="false"
+            preview_dir="branch-${branch_slug}"
+            ref_label="branch ${BRANCH_NAME}"
+            commit_msg="chore: update Discord preview for branch ${BRANCH_NAME}"
+          fi
+          {
+            echo "is_closed=${is_closed}"
+            echo "preview_dir=${preview_dir}"
+            echo "ref_label=${ref_label}"
+            echo "commit_msg=${commit_msg}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build preview HTML (read-only from PR git blobs or branch commit)
+        if: steps.target.outputs.is_closed != 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          REF_LABEL: ${{ steps.target.outputs.ref_label }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request_target" ]; then
+            git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+            python3 .github/scripts/build_pr_preview.py \
+              --repo . \
+              --base-ref "$BASE_SHA" \
+              --head-ref "$HEAD_SHA" \
+              --out-dir /tmp/pr-preview \
+              --pr-number "$PR_NUMBER" \
+              --pr-title "$PR_TITLE" \
+              --ref-label "$REF_LABEL"
+          else
+            git fetch --no-tags origin main
+            BASE_SHA="$(git merge-base FETCH_HEAD "$HEAD_SHA" 2>/dev/null || git rev-parse FETCH_HEAD)"
+            COMMIT_TITLE="$(git log -1 --pretty=%s "$HEAD_SHA")"
+            python3 .github/scripts/build_pr_preview.py \
+              --repo . \
+              --base-ref "$BASE_SHA" \
+              --head-ref "$HEAD_SHA" \
+              --out-dir /tmp/pr-preview \
+              --pr-number "$BRANCH_NAME" \
+              --pr-title "$COMMIT_TITLE" \
+              --ref-label "$REF_LABEL"
+          fi
 
       - name: Publish or clean up gh-pages preview
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          ACTION: ${{ github.event.action }}
+          PREVIEW_DIR: ${{ steps.target.outputs.preview_dir }}
+          IS_CLOSED: ${{ steps.target.outputs.is_closed }}
+          COMMIT_MSG: ${{ steps.target.outputs.commit_msg }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
@@ -71,10 +126,10 @@ jobs:
           fi
 
           touch .nojekyll
-          rm -rf "pr-${PR_NUMBER}"
+          rm -rf "$PREVIEW_DIR"
 
-          if [ "$ACTION" != "closed" ]; then
-            cp -R /tmp/pr-preview "pr-${PR_NUMBER}"
+          if [ "$IS_CLOSED" != "true" ]; then
+            cp -R /tmp/pr-preview "$PREVIEW_DIR"
           fi
 
           python3 - << 'PY'
@@ -86,27 +141,40 @@ jobs:
               key=lambda n: int(n.split("-", 1)[1]) if n.split("-", 1)[1].isdigit() else 0,
               reverse=True,
           )
-          items = "".join(
+          branches = sorted(
+              p.name for p in Path(".").iterdir() if p.is_dir() and p.name.startswith("branch-")
+          )
+
+          pr_items = "".join(
               f'<li><a href="./{html.escape(name)}/">PR #{html.escape(name.split("-", 1)[1])}</a></li>'
               for name in prs
           ) or "<li><em>No active PR previews.</em></li>"
+
+          branch_items = "".join(
+              f'<li><a href="./{html.escape(name)}/">Branch: {html.escape(name.split("-", 1)[1])}</a></li>'
+              for name in branches
+          ) or "<li><em>No active branch previews.</em></li>"
 
           Path("index.html").write_text(
               f"""<!DOCTYPE html>
           <html lang="en">
           <head>
             <meta charset="utf-8">
-            <title>AZMSH Discord PR Previews</title>
+            <title>AZMSH Discord Previews</title>
             <style>
               body {{ font-family: system-ui, sans-serif; background: #1e1f22; color: #dbdee1; padding: 32px; }}
+              h2 {{ margin-top: 24px; font-size: 18px; }}
               a {{ color: #00a8fc; text-decoration: none; }}
               a:hover {{ text-decoration: underline; }}
               li {{ margin: 8px 0; font-size: 16px; }}
             </style>
           </head>
           <body>
-            <h1>AZMSH Discord PR Previews</h1>
-            <ul>{items}</ul>
+            <h1>AZMSH Discord Previews</h1>
+            <h2>Pull Requests</h2>
+            <ul>{pr_items}</ul>
+            <h2>Branches</h2>
+            <ul>{branch_items}</ul>
           </body>
           </html>
           """,
@@ -116,16 +184,55 @@ jobs:
 
           git add -A
           if ! git diff --cached --quiet; then
-            if [ "$ACTION" = "closed" ]; then
-              git commit -m "chore: remove preview for closed PR #${PR_NUMBER}"
-            else
-              git commit -m "chore: update Discord preview for PR #${PR_NUMBER}"
-            fi
+            git commit -m "$COMMIT_MSG"
             git push origin gh-pages
           fi
 
+      - name: Write workflow step summary
+        if: steps.target.outputs.is_closed != 'true'
+        env:
+          PREVIEW_DIR: ${{ steps.target.outputs.preview_dir }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          summary = json.loads(Path("/tmp/pr-preview/summary.json").read_text(encoding="utf-8"))
+          owner, repo_name = os.environ["REPO"].split("/", 1)
+          preview_dir = os.environ["PREVIEW_DIR"]
+          url = f"https://{owner.lower()}.github.io/{repo_name}/{preview_dir}/"
+
+          rows = []
+          for c in summary["channels"]:
+              s = c["stats"]
+              if (s["added"] + s["modified"] + s["removed"]) > 0:
+                  status = f'+{s["added"]} / ~{s["modified"]} / -{s["removed"]}'
+              elif s["moved_posts"] > 0:
+                  status = f'reflowed ({s["moved_posts"]} blocks)'
+              else:
+                  status = "unchanged"
+              rows.append(f'| `#{c["name"]}` | {status} |')
+
+          md = [
+              "### Discord Channel Preview",
+              "",
+              f"**Live side-by-side preview:** {url}",
+              "",
+              "| Channel | Changes |",
+              "|---------|---------|",
+              *rows,
+              "",
+              f'_Comparing `{summary["base_sha"]}` → `{summary["head_sha"]}` ({summary.get("ref_label", "")}). Unchanged text moved across posts is marked as reflowed rather than changed._',
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(md) + "\n")
+          PY
+
       - name: Post or update PR preview comment
-        if: github.event.action != 'closed'
+        if: github.event_name == 'pull_request_target' && github.event.action != 'closed'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
         with:
           script: |

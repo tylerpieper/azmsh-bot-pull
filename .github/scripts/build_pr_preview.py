@@ -507,7 +507,10 @@ def build_html_page(
     pr_title: str,
     base_sha: str,
     head_sha: str,
+    ref_label: str = "",
 ) -> str:
+    label = ref_label or f"PR #{pr_number}"
+    label_safe = html.escape(label)
     tabs_html: list[str] = []
     panels_html: list[str] = []
 
@@ -553,20 +556,20 @@ def build_html_page(
             f'      <div class="pane-body">{ch["left_html"]}</div>'
             f"    </div>"
             f'    <div class="pane">'
-            f'      <div class="pane-head pane-new">Proposed (PR #{html.escape(pr_number)} @ <code>{html.escape(head_sha)}</code>)</div>'
+            f'      <div class="pane-head pane-new">Proposed ({label_safe} @ <code>{html.escape(head_sha)}</code>)</div>'
             f'      <div class="pane-body">{ch["right_html"]}</div>'
             f"    </div>"
             f"  </div>"
             f"</section>"
         )
 
-    title_safe = html.escape(pr_title or f"PR #{pr_number}")
+    title_safe = f"{label_safe}: {html.escape(pr_title)}" if pr_title else label_safe
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Discord Preview — PR #{html.escape(pr_number)}</title>
+  <title>Discord Preview — {label_safe}</title>
   <style>
     :root {{
       --bg-base: #313338;
@@ -774,7 +777,7 @@ def build_html_page(
 <body>
   <header class="topbar">
     <div>
-      <h1>Discord Channel Preview — PR #{html.escape(pr_number)}: {title_safe}</h1>
+      <h1>Discord Channel Preview — {title_safe}</h1>
       <div class="sub">Reflow-aware diff: unchanged text shifted across posts is marked <code>reflowed</code> instead of changed.</div>
     </div>
     <div class="controls">
@@ -815,6 +818,11 @@ def main() -> int:
     parser.add_argument("--out-dir", required=True, help="Output directory for HTML & assets")
     parser.add_argument("--pr-number", default="local", help="Pull request number")
     parser.add_argument("--pr-title", default="", help="Pull request title")
+    parser.add_argument(
+        "--ref-label",
+        default="",
+        help="Display label for the proposed ref (defaults to 'PR #<pr-number>')",
+    )
     args = parser.parse_args()
 
     repo_dir = Path(args.repo).resolve()
@@ -870,12 +878,14 @@ def main() -> int:
         pr_title=args.pr_title,
         base_sha=base_short,
         head_sha=head_short,
+        ref_label=args.ref_label,
     )
     (out_dir / "index.html").write_text(page, encoding="utf-8")
 
     # Emit JSON summary for PR comment helper
     summary = {
         "pr_number": str(args.pr_number),
+        "ref_label": args.ref_label or f"PR #{args.pr_number}",
         "base_sha": base_short,
         "head_sha": head_short,
         "channels": [
