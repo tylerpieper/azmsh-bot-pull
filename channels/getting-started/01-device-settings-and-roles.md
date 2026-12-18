@@ -1,5 +1,5 @@
 # Device Settings
-Within the greater Phoenix & Tucson metro areas, the Arizona Meshtastic Community does **not** use the standard Meshtastic defaults of Long-Fast / Slot 20 (the default preset on new devices and firmware). If you are **outside** the Phoenix & Tucson metro areas, most rural areas still use the Meshtastic defaults, so you'll likely want to stick with those.
+Within the greater Phoenix & Tucson metro areas, the Arizona Meshtastic Community does **not** use the current Meshtastic defaults of Long-Fast / Slot 20 or upcoming defaults of Long-Turbo / Slot 14. If you are **outside** the Phoenix & Tucson metro areas, most rural areas still use the current Long-Fast / 20 defaults, so you'll likely want to stick with those.
 
 ## Recommended Settings for Phoenix & Tucson Metro Areas
 - **Region:** US  

@@ -5,6 +5,7 @@ These values are the recommended broadcast intervals for the various modules tha
 # Mobile Nodes
 ## Device (Settings > Device)
 * **Node Info Broadcast Seconds:** **`43200` (12 hours)** *(0 is default of 3 hours)*
+* **Hop Count:** **5-7** is what most people use. The bigger this is, the farther your message will go. Your message might not reach your entire local area at 3 hops.
 ## Position (Settings > Position)
 * **Smart Broadcast:** **ON** *(default is ON)*
 * **Smart Broadcast Minimum Distance:** **100m** *(0 is default of 100 meters)*

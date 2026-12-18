@@ -1,6 +1,7 @@
 # Stationary Nodes
 ## Device (Settings > Device)
 * **Node Info Broadcast Seconds:** **`43200` (12 hours)** *(0 is default of 3 hours)*
+* **Hop Count:** **Set as high as is needed.** If this node won't be sending any messages that need to be heard far away (such as a rooftop relay where all the messages come from other nodes nearby), hop count doesn't matter. The hop count for a message is set by the sending node, so if your pocket node is set to 7 and roof node to 3, the message sent from the pocket node will travel 7 hops. If you are sending from a stationary node, set it to 5-7 or as high as needed.
 ## Position (Settings > Position)
 * **Smart Broadcast:** **OFF** *(default is ON)*
 ### If GPS is Enabled
