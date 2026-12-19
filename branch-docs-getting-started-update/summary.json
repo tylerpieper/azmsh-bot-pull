@@ -1,0 +1,52 @@
+{
+  "pr_number": "docs/getting-started-update",
+  "ref_label": "branch docs/getting-started-update",
+  "base_sha": "ce619e8",
+  "head_sha": "f1d8b46",
+  "channels": [
+    {
+      "name": "getting-started",
+      "changed": true,
+      "stats": {
+        "equal": 17,
+        "added": 82,
+        "removed": 80,
+        "modified": 9,
+        "moved_posts": 17
+      }
+    },
+    {
+      "name": "faq",
+      "changed": false,
+      "stats": {
+        "equal": 87,
+        "added": 0,
+        "removed": 0,
+        "modified": 0,
+        "moved_posts": 0
+      }
+    },
+    {
+      "name": "leadership",
+      "changed": false,
+      "stats": {
+        "equal": 37,
+        "added": 0,
+        "removed": 0,
+        "modified": 0,
+        "moved_posts": 0
+      }
+    },
+    {
+      "name": "rules",
+      "changed": false,
+      "stats": {
+        "equal": 16,
+        "added": 0,
+        "removed": 0,
+        "modified": 0,
+        "moved_posts": 0
+      }
+    }
+  ]
+}
