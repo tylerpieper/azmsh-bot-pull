@@ -551,11 +551,11 @@ def build_html_page(
             f'    <div class="channel-stats">{stat_line}</div>'
             f"  </div>"
             f'  <div class="split-grid">'
-            f'    <div class="pane">'
+            f'    <div class="pane pane-col-old">'
             f'      <div class="pane-head pane-old">Previous (<code>main</code> @ <code>{html.escape(base_sha)}</code>)</div>'
             f'      <div class="pane-body">{ch["left_html"]}</div>'
             f"    </div>"
-            f'    <div class="pane">'
+            f'    <div class="pane pane-col-new">'
             f'      <div class="pane-head pane-new">Proposed ({label_safe} @ <code>{html.escape(head_sha)}</code>)</div>'
             f'      <div class="pane-body">{ch["right_html"]}</div>'
             f"    </div>"
@@ -612,7 +612,26 @@ def build_html_page(
       font-weight: 700;
     }}
     .topbar .sub {{ font-size: 12px; color: var(--text-muted); margin-top: 2px; }}
-    .controls {{ display: flex; align-items: center; gap: 10px; }}
+    .controls {{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }}
+    .seg-group {{
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--bg-base);
+    }}
+    .seg-btn {{
+      background: transparent;
+      color: var(--text-muted);
+      border: 0;
+      border-right: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }}
+    .seg-btn:last-child {{ border-right: 0; }}
+    .seg-btn:hover {{ background: #35373c; color: var(--text-normal); }}
+    .seg-btn.active {{ background: var(--blurple); color: #fff; font-weight: 600; }}
     .toggle-btn {{
       background: var(--bg-base);
       color: var(--text-normal);
@@ -675,19 +694,45 @@ def build_html_page(
     .st-reflow {{ color: #93c5fd; }}
     .split-grid {{
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 12px;
       padding: 14px;
       align-items: start;
     }}
-    @media (max-width: 980px) {{
-      .split-grid {{ grid-template-columns: 1fr; }}
+    body.view-proposed .split-grid,
+    body.view-previous .split-grid {{
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 960px;
+      margin: 0 auto;
+    }}
+    body.view-proposed .pane-col-old {{ display: none; }}
+    body.view-previous .pane-col-new {{ display: none; }}
+    body.hide-diff .blk-insert,
+    body.hide-diff .blk-delete,
+    body.hide-diff .blk-replace {{
+      background: transparent;
+      border-left-color: transparent;
+    }}
+    body.hide-diff .w-ins,
+    body.hide-diff .w-del {{
+      background: transparent;
+      color: inherit;
+      text-decoration: none;
+      padding: 0;
+    }}
+    @media (max-width: 960px) {{
+      .msg-body {{ padding-left: 0; }}
+    }}
+    @media (max-width: 700px) {{
+      .split-grid {{ grid-template-columns: minmax(0, 1fr); }}
+      .pane-col-new {{ order: -1; }}
     }}
     .pane {{
       background: var(--bg-base);
       border: 1px solid var(--border);
       border-radius: 8px;
       overflow: hidden;
+      min-width: 0;
     }}
     .pane-head {{
       padding: 8px 14px;
@@ -696,8 +741,8 @@ def build_html_page(
       border-bottom: 1px solid var(--border);
       background: var(--bg-sidebar);
     }}
-    .pane-old {{ border-top: 3px solid var(--text-muted); }}
-    .pane-new {{ border-top: 3px solid var(--blurple); }}
+    .pane-old {{ border-top: 3px solid var(--red); }}
+    .pane-new {{ border-top: 3px solid var(--green); }}
     .pane-body {{ padding: 12px; display: flex; flex-direction: column; gap: 14px; }}
     .empty-pane {{ color: var(--text-muted); font-style: italic; padding: 20px; text-align: center; }}
     .msg-card {{
@@ -781,6 +826,12 @@ def build_html_page(
       <div class="sub">Reflow-aware diff: unchanged text shifted across posts is marked <code>reflowed</code> instead of changed.</div>
     </div>
     <div class="controls">
+      <div class="seg-group" role="group" aria-label="View mode">
+        <button class="seg-btn active" type="button" data-view="split">Side by Side</button>
+        <button class="seg-btn" type="button" data-view="proposed">Proposed Only</button>
+        <button class="seg-btn" type="button" data-view="previous">Previous Only</button>
+      </div>
+      <button id="toggleDiff" class="toggle-btn" type="button">Hide Diff Colors</button>
       <button id="toggleChanges" class="toggle-btn" type="button">Show Changed Posts Only</button>
     </div>
   </header>
@@ -796,6 +847,26 @@ def build_html_page(
         btn.classList.add('active');
         document.getElementById('panel-' + btn.dataset.channel).classList.add('active');
       }});
+    }});
+    const viewBtns = document.querySelectorAll('.seg-btn');
+    viewBtns.forEach(btn => {{
+      btn.addEventListener('click', () => {{
+        viewBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.body.classList.remove('view-proposed', 'view-previous');
+        if (btn.dataset.view === 'proposed') {{
+          document.body.classList.add('view-proposed');
+        }} else if (btn.dataset.view === 'previous') {{
+          document.body.classList.add('view-previous');
+        }}
+      }});
+    }});
+    const diffBtn = document.getElementById('toggleDiff');
+    diffBtn.addEventListener('click', () => {{
+      document.body.classList.toggle('hide-diff');
+      const hidden = document.body.classList.contains('hide-diff');
+      diffBtn.classList.toggle('on', hidden);
+      diffBtn.textContent = hidden ? 'Showing Clean View' : 'Hide Diff Colors';
     }});
     const toggleBtn = document.getElementById('toggleChanges');
     toggleBtn.addEventListener('click', () => {{
