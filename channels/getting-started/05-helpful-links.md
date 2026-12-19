@@ -1,4 +1,4 @@
-# Community Links
+# Helpful Links
 These are commonly used links to the Arizona Meshtastic Community's various sites and systems to assist in providing information on the health of the network.
 
 - **Main Website**  
@@ -8,10 +8,10 @@ These are commonly used links to the Arizona Meshtastic Community's various site
   AZMSH's home-grown dashboard for exploring nodes, activity, and network health.  
   https://s.azmsh.net/
 - **MeshView**  
-  A visual dashboard for browsing node details, uptime, and activity in a clean format.  
+  A visual dashboard for browsing node details, live packet reports, and a map of all the nodes.  
   https://view.azmsh.net/
-- **Mesh Graphs**  
-  Traceroute visualizer and node neighbor aggregator.  
+- **Mesh Graphs (Traceroute Graph Visualizer)**  
+  Traceroute visualizer and node neighbor aggregator — uses traceroute data to show connections between nodes. Thanks, Mian!  
   https://graphs.azmsh.net/  
   GitHub: https://github.com/ianmcorvidae/mesh-graph
 - **Grafana Metrics Dashboard**  
