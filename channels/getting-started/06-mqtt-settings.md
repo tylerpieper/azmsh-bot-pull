@@ -1,5 +1,5 @@
 # MQTT Settings
-If you'd like to contribute to the above tools, you can turn one or more of your nodes into an MQTT uplink. This should only be done for nodes connected to WiFi (like a home node) or ones with a client connected all the time (like your pocket node — you'll also need to enable **Client Proxy**). If a node rarely has a client connected and does not have internet access, setting up MQTT will have no effect. MQTT also does not help or hurt your ability to connect to the mesh.
+If you'd like to contribute the data your node hears to the above tools, you can turn one or more of your nodes into an MQTT uplink. This should only be done for nodes connected to WiFi (like a home node) or ones with a client connected all the time (like your pocket node — you'll also need to enable **Client Proxy**). If a node rarely has a client connected and does not have internet access, setting up MQTT will have no effect. MQTT also does not help or hurt your ability to connect to the mesh.
 
 ## Module Configuration > MQTT
 - **MQTT Enabled:** ON  
