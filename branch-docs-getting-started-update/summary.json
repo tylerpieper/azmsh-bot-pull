@@ -2,7 +2,7 @@
   "pr_number": "docs/getting-started-update",
   "ref_label": "branch docs/getting-started-update",
   "base_sha": "ce619e8",
-  "head_sha": "dde1624",
+  "head_sha": "cbc301f",
   "channels": [
     {
       "name": "getting-started",
